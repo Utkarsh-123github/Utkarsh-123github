@@ -170,33 +170,27 @@ DASHBOARD_THEMES = {
 }
 
 
-def render_dashboard(year_data, theme, *, layout="full", current_year=None):
+def render_dashboard(year_data, theme):
     t = DASHBOARD_THEMES[theme]
     years = sorted(year_data, reverse=True)
     if not years:
         raise ValueError('No yearly contribution data')
-    if layout not in ('full', 'current', 'card'):
-        raise ValueError('Unknown dashboard layout')
-    if layout != 'full' and len(years) != 1:
-        raise ValueError('A standalone card requires exactly one year')
-    current_year = years[0] if current_year is None else current_year
     w, card_h, gap = 900, 244, 16
-    y = 102 if layout != 'card' else 2
+    y = 102
     positions = []
     for index, year in enumerate(years):
         if index == 1:
             y += 40
         positions.append(y)
         y += card_h + gap
-    h = y + 36 if layout == "full" else positions[-1] + card_h + (16 if layout == "current" else 2)
+    h = y + 36
     colors = THEMES[theme][4]
     s = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-labelledby="title desc">',
          '<title id="title">Professional GitHub Activity</title>',
          '<desc id="desc">' + escape('; '.join(f'{year}: {sum(d.count for d in year_data[year]):,} publicly visible contributions' for year in years)) + '.</desc>',
          f'<defs><linearGradient id="outer" x1="0" y1="0" x2="1" y2="1"><stop stop-color="{t["bg"]}"/><stop offset="1" stop-color="{t["purple_bg"]}" stop-opacity="0.85"/></linearGradient></defs>',
-         f'<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" fill="{t["text"]}">']
-    if layout != 'card':
-        s += [f'<rect x="1" y="1" width="898" height="{h-2}" rx="18" fill="url(#outer)" stroke="{t["border"]}"/>',
+         f'<rect x="1" y="1" width="898" height="{h-2}" rx="18" fill="url(#outer)" stroke="{t["border"]}"/>',
+         f'<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" fill="{t["text"]}">',
          f'<rect x="25" y="23" width="46" height="46" rx="12" fill="{t["green_bg"]}" stroke="{t["green"]}" stroke-opacity=".5"/>',
          f'<path d="M42 38l-8 8 8 8m13-16 8 8-8 8m-5-18-5 20" fill="none" stroke="{t["green"]}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>',
          f'<path d="M83 24v49" stroke="{t["green"]}" stroke-width="2"/>',
@@ -206,7 +200,7 @@ def render_dashboard(year_data, theme, *, layout="full", current_year=None):
          f'<g transform="translate(805 24)" stroke="{t["green"]}" fill="none" stroke-width="1.8" opacity=".8"><rect x="0" y="0" width="49" height="32" rx="4"/><path d="M-7 38h63l-5 4H-2zM19 10l-6 6 6 6m12-12 6 6-6 6m-5-14-3 16" stroke-linejoin="round"/></g>']
     for index, (year, cy) in enumerate(zip(years, positions)):
         days = year_data[year]
-        current = year == current_year
+        current = index == 0
         accent = t['green'] if current else t['purple']
         soft = t['green_bg'] if current else t['purple_bg']
         if index == 1:
@@ -246,11 +240,9 @@ def render_dashboard(year_data, theme, *, layout="full", current_year=None):
         for i, color in enumerate(colors):
             s.append(f'<rect x="{lx+i*13}" y="{ly-9}" width="10" height="10" rx="2" fill="{color}" stroke="{t["border"]}" stroke-opacity=".35"/>')
         s.append(f'<text x="{lx+69}" y="{ly}" font-size="10" fill="{t["muted"]}">More</text>')
-    if layout == "full":
-        s += [f'<circle cx="34" cy="{h-24}" r="7" fill="none" stroke="{t["muted"]}"/>',
+    s += [f'<circle cx="34" cy="{h-24}" r="7" fill="none" stroke="{t["muted"]}"/>',
           f'<text x="34" y="{h-20}" text-anchor="middle" font-size="11" font-weight="600" fill="{t["muted"]}">i</text>',
-          f'<text x="48" y="{h-20}" font-size="11" fill="{t["muted"]}">Source: publicly visible work-account activity · Refreshed daily.</text>']
-    s.append('</g></svg>\n')
+          f'<text x="48" y="{h-20}" font-size="11" fill="{t["muted"]}">Source: publicly visible work-account activity · Refreshed daily.</text>', '</g></svg>\n']
     return '\n'.join(s)
 
 
@@ -274,26 +266,6 @@ def year_section(years, prefix='assets/'):
                 '', '<br>', '',
                 picture(f'work-contributions-{year}', f'{year} professional GitHub contributions', prefix),
                 '', '</details>', '', '<br>', '',
-            ]
-    lines += ['<sub>Source: publicly visible work-account activity · Refreshed daily.</sub>']
-    return '\n'.join(lines)
-
-
-def premium_year_section(years, prefix='assets/'):
-    years = sorted(years, reverse=True)
-    newest = years[0]
-    lines = [picture('work-contributions-current-card',
-                     f'{newest} — Current year professional GitHub activity', prefix), '']
-    if len(years) > 1:
-        lines += ['### Previous years', '']
-        for year in years[1:]:
-            lines += [
-                '<details>',
-                f'<summary><h3>{year} — View contributions</h3></summary>',
-                '',
-                picture(f'work-contributions-{year}-card',
-                        f'{year} professional GitHub contribution card', prefix),
-                '', '</details>', '',
             ]
     lines += ['<sub>Source: publicly visible work-account activity · Refreshed daily.</sub>']
     return '\n'.join(lines)
@@ -326,12 +298,7 @@ def build_outputs(username, start_year, today):
         print(f'{year}: {len(days)} days, {sum(d.count for d in days):,} contributions.')
     for theme in THEMES:
         outputs[f'work-contributions-dashboard-{theme}.svg'] = render_dashboard(year_data, theme)
-        outputs[f'work-contributions-current-card-{theme}.svg'] = render_dashboard(
-            {today.year: year_data[today.year]}, theme, layout='current', current_year=today.year)
-        for year in years:
-            outputs[f'work-contributions-{year}-card-{theme}.svg'] = render_dashboard(
-                {year: year_data[year]}, theme, layout='card', current_year=today.year)
-    outputs['work-contributions-history.md'] = premium_year_section(years, prefix='./') + '\n'
+    outputs['work-contributions-history.md'] = '# Professional GitHub activity\n\n' + year_section(years, prefix='./') + '\n'
     return outputs
 
 
@@ -348,20 +315,14 @@ def main():
     p.add_argument('--start-year', type=int, default=2025)
     p.add_argument('--output', type=Path, default=Path('assets'))
     p.add_argument('--readme', type=Path, default=Path('README.md'))
-    mode = p.add_mutually_exclusive_group()
-    mode.add_argument('--collapsible', action='store_true', help='Use premium expandable cards (the default)')
-    mode.add_argument('--dashboard', action='store_true', help='Use the original single, non-expandable SVG')
-    mode.add_argument('--classic', action='store_true', help='Use the original plain expandable graphs')
+    p.add_argument('--collapsible', action='store_true', help='Use native expandable year sections instead of the dashboard')
     args = p.parse_args()
     today = datetime.now(timezone.utc).date()
     # Validate README markers and fetch every range before touching any files.
     replacement = None
     if args.readme.is_file():
         original = args.readme.read_bytes().decode('utf-8')
-        if 2008 <= args.start_year <= today.year:
-            years = range(args.start_year, today.year + 1)
-            section = dashboard_section() if args.dashboard else year_section(years) if args.classic else premium_year_section(years)
-            replacement = replace_section(original, section)
+        replacement = replace_section(original, dashboard_section() if not args.collapsible else year_section(range(args.start_year, today.year+1))) if 2008 <= args.start_year <= today.year else None
     outputs = build_outputs(args.username, args.start_year, today)
     for name, content in outputs.items():
         write_atomic(args.output / name, content)

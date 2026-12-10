@@ -69,32 +69,6 @@ Life is a lesson, I'm passing a test🚀</p>
 
 ---
 
-## Professional GitHub Activity
-
-Most of my day-to-day engineering work takes
-place on a separate professional GitHub account.
-
 <!-- WORK-CONTRIBUTIONS:START -->
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/work-contributions-current-card-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/work-contributions-current-card-light.svg">
-  <img alt="2026 — Current year professional GitHub activity" src="assets/work-contributions-current-card-light.svg">
-</picture>
-
-### Previous years
-
-<details>
-<summary><h3>2025 — View contributions</h3></summary>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/work-contributions-2025-card-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/work-contributions-2025-card-light.svg">
-  <img alt="2025 professional GitHub contribution card" src="assets/work-contributions-2025-card-light.svg">
-</picture>
-
-</details>
-
-<sub>Source: publicly visible work-account activity · Refreshed daily.</sub>
 
 <!-- WORK-CONTRIBUTIONS:END -->
