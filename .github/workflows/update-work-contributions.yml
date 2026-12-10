@@ -1,0 +1,41 @@
+name: Update professional contribution graph
+
+on:
+  schedule:
+    - cron: '23 1 * * *' # daily, 06:53 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: professional-contribution-graph
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out personal profile repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test generator
+        run: python3 -m unittest discover -s tests -p 'test_work_graph.py' -v
+      - name: Generate graph from public GitHub calendar
+        env:
+          WORK_GITHUB_USERNAME: ${{ vars.WORK_GITHUB_USERNAME }}
+        run: python3 scripts/generate_work_graph.py "$WORK_GITHUB_USERNAME"
+      - name: Commit only changed graph images
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- assets/work-contributions-light.svg assets/work-contributions-dark.svg
+          if git diff --cached --quiet; then
+            echo 'No changes to publish.'
+            exit 0
+          fi
+          git commit -m 'chore: refresh professional contribution graph'
+          git push
