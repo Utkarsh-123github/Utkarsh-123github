@@ -69,4 +69,19 @@ Life is a lesson, I'm passing a test🚀</p>
 
 ---
 
+## Professional GitHub Activity
 
+Most of my day-to-day engineering work takes
+place on a separate professional GitHub account.
+
+<picture>
+  <source
+    media="(prefers-color-scheme: dark)"
+    srcset="./assets/work-contributions-dark.svg">
+  <source
+    media="(prefers-color-scheme: light)"
+    srcset="./assets/work-contributions-light.svg">
+  <img
+    alt="Professional GitHub contributions"
+    src="./assets/work-contributions-light.svg">
+</picture>
