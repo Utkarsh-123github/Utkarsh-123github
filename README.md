@@ -84,8 +84,12 @@ place on a separate professional GitHub account.
   <img alt="2026 professional GitHub contributions" src="assets/work-contributions-2026-light.svg">
 </picture>
 
+### Previous years
+
 <details>
-<summary><strong>2025 — View contributions</strong></summary>
+<summary><h3>2025 — View contributions</h3></summary>
+
+<br>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/work-contributions-2025-dark.svg">
@@ -95,6 +99,8 @@ place on a separate professional GitHub account.
 
 </details>
 
-*Publicly visible work-account activity, refreshed daily.*
+<br>
+
+<sub>Source: publicly visible work-account activity · Refreshed daily.</sub>
 
 <!-- WORK-CONTRIBUTIONS:END -->
