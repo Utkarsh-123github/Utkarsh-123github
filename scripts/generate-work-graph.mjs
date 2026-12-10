@@ -32,6 +32,8 @@ export function parseCalendar(html, today = iso(new Date()), { start, end } = {}
     const a = attrs(m[1]);
     if (!(a['data-date'] && a['data-level'] && a.id)) continue;
     const level = Number(a['data-level']);
+    const d = /^\d{4}-\d\d-\d\d$/.test(a['data-date']) ? new Date(`${a['data-date']}T00:00:00Z`) : null;
+    if (!d || Number.isNaN(d.getTime()) || iso(d) !== a['data-date']) throw new Error('Invalid calendar date');
     if (cells.has(a.id) || !Number.isInteger(level) || level < 0 || level > 4) {
       throw new Error('Invalid or duplicate calendar cell');
     }
@@ -93,6 +95,7 @@ export async function fetchCalendar(username, { start, end, today } = {}) {
   if (dest.protocol !== 'https:' || dest.hostname !== 'github.com' || dest.pathname.toLowerCase() !== url.pathname.toLowerCase()) {
     throw new Error('Unexpected redirect; check username and profile visibility');
   }
+  if (Number(res.headers.get('content-length') || 0) > 5_000_000) throw new Error('Unexpectedly large calendar response');
   const body = await res.text();
   if (body.length > 5_000_000) throw new Error('Unexpectedly large calendar response');
   return parseCalendar(body, today, { start, end });

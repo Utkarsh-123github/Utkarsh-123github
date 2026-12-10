@@ -38,6 +38,11 @@ test('rejects incomplete, stale and malformed calendars', () => {
   assert.throws(() => parseCalendar(fixture().replace(`data-date="${TODAY}"`, `data-date="${shift(TODAY, -1)}"`), TODAY));
 });
 
+test('rejects non-date or injected date values', () => {
+  for (const bad of ['2026-13-40', '2026-02-30', '2026-1-1', 'abcd-ef-gh'])
+    assert.throws(() => parseCalendar(fixture().replace(`data-date="${TODAY}"`, `data-date="${bad}"`), TODAY), /Invalid calendar date/);
+});
+
 test('explicit ranges: leap year, partial current year, gaps, duplicates', () => {
   assert.equal(range('2024-01-01', '2024-12-31', fixture(366, '2024-12-31')).length, 366);
   const n = 344; // Jan 1 – Dec 10, 2026
