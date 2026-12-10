@@ -23,17 +23,17 @@ jobs:
       - name: Check out personal profile repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test generator
-        run: python3 -m unittest discover -s tests -p 'test_work_graph.py' -v
+        run: node --test tests/work-graph.test.mjs
       - name: Generate graph from public GitHub calendar
         env:
           WORK_GITHUB_USERNAME: ${{ vars.WORK_GITHUB_USERNAME }}
           WORK_GRAPH_START_YEAR: ${{ vars.WORK_GRAPH_START_YEAR || '2025' }}
-        run: python3 scripts/generate_work_graph.py "$WORK_GITHUB_USERNAME" --start-year "$WORK_GRAPH_START_YEAR"
+        run: node scripts/generate-work-graph.mjs "$WORK_GITHUB_USERNAME" --start-year "$WORK_GRAPH_START_YEAR"
       - name: Commit only changed graphs and managed README section
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- assets/work-contributions-*.svg assets/work-contributions-history.md
+          git add -- assets/work-contributions-dashboard-*.svg
           if [ -f README.md ]; then git add -- README.md; fi
           if git diff --cached --quiet; then
             echo 'No changes to publish.'
