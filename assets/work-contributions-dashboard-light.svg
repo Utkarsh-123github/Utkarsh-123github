@@ -2,8 +2,8 @@
 <title id="title">Professional GitHub Activity</title>
 <desc id="desc">2026: 971 publicly visible contributions; 2025: 210 publicly visible contributions.</desc>
 <defs><linearGradient id="outer" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7fafc"/><stop offset="1" stop-color="#f0edff" stop-opacity="0.85"/></linearGradient></defs>
-<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" fill="#1f2328">
 <rect x="1" y="1" width="898" height="696" rx="18" fill="url(#outer)" stroke="#d1d9e0"/>
+<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" fill="#1f2328">
 <rect x="25" y="23" width="46" height="46" rx="12" fill="#e5f7ef" stroke="#087f5b" stroke-opacity=".5"/>
 <path d="M42 38l-8 8 8 8m13-16 8 8-8 8m-5-18-5 20" fill="none" stroke="#087f5b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M83 24v49" stroke="#087f5b" stroke-width="2"/>

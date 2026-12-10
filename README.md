@@ -71,4 +71,10 @@ Life is a lesson, I'm passing a test🚀</p>
 
 <!-- WORK-CONTRIBUTIONS:START -->
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/work-contributions-dashboard-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/work-contributions-dashboard-light.svg">
+  <img alt="Professional GitHub activity by year" src="assets/work-contributions-dashboard-light.svg">
+</picture>
+
 <!-- WORK-CONTRIBUTIONS:END -->
