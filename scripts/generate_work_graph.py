@@ -165,10 +165,21 @@ def picture(name, alt, prefix='assets/'):
 def year_section(years, prefix='assets/'):
     years = sorted(years, reverse=True)
     newest = years[0]
-    lines = [f'### {newest} — Current year', '', picture(f'work-contributions-{newest}', f'{newest} professional GitHub contributions', prefix), '']
-    for year in years[1:]:
-        lines += ['<details>', f'<summary><strong>{year} — View contributions</strong></summary>', '', picture(f'work-contributions-{year}', f'{year} professional GitHub contributions', prefix), '', '</details>', '']
-    lines += ['*Publicly visible work-account activity, refreshed daily.*']
+    lines = [
+        f'### {newest} — Current year', '',
+        picture(f'work-contributions-{newest}', f'{newest} professional GitHub contributions', prefix), '',
+    ]
+    if len(years) > 1:
+        lines += ['### Previous years', '']
+        for year in years[1:]:
+            lines += [
+                '<details>',
+                f'<summary><h3>{year} — View contributions</h3></summary>',
+                '', '<br>', '',
+                picture(f'work-contributions-{year}', f'{year} professional GitHub contributions', prefix),
+                '', '</details>', '', '<br>', '',
+            ]
+    lines += ['<sub>Source: publicly visible work-account activity · Refreshed daily.</sub>']
     return '\n'.join(lines)
 
 
