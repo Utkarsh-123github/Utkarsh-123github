@@ -4,7 +4,8 @@ from datetime import date, timedelta
 import unittest
 import xml.etree.ElementTree as ET
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from generate_work_graph import parse_calendar, render
+from generate_work_graph import parse_calendar, render, build_outputs, year_section, replace_section, START, END
+from unittest.mock import patch
 
 TODAY = date(2026, 12, 10)
 
@@ -54,6 +55,64 @@ class GraphTests(unittest.TestCase):
         html = fixture().replace(f'data-date="{TODAY}"', f'data-date="{TODAY-timedelta(days=1)}"')
         with self.assertRaises(ValueError):
             parse_calendar(html, TODAY)
+
+    def test_full_leap_year(self):
+        start, end = date(2024,1,1), date(2024,12,31)
+        days = parse_calendar(fixture(366, end), TODAY, start=start, end=end)
+        self.assertEqual(len(days), 366)
+        self.assertIn(date(2024,2,29), [d.date for d in days])
+
+    def test_current_year_partial_and_padding(self):
+        start = date(TODAY.year,1,1)
+        n = (TODAY-start).days+1
+        days = parse_calendar(fixture(n+2, TODAY), TODAY, start=start, end=TODAY)
+        self.assertEqual(days[0].date, start)
+        self.assertEqual(len(days), n)
+        self.assertEqual(days[-1].date, TODAY)
+        xml = ET.fromstring(render(days, 'light', year=TODAY.year))
+        ns = {'s':'http://www.w3.org/2000/svg'}
+        self.assertEqual(len(xml.findall('.//s:rect/s:title', ns)), n)
+
+    def test_incomplete_historical_year(self):
+        with self.assertRaises(ValueError):
+            parse_calendar(fixture(364, date(2025,12,31)), TODAY, start=date(2025,1,1), end=date(2025,12,31))
+
+    def test_duplicate_historical_day(self):
+        html = fixture(365, date(2025,12,31)).replace('data-date="2025-12-31"', 'data-date="2025-12-30"')
+        with self.assertRaises(ValueError):
+            parse_calendar(html, TODAY, start=date(2025,1,1), end=date(2025,12,31))
+
+    def test_readme_only_replaces_marked_section(self):
+        original = 'prefix\n' + START + '\nold\n' + END + '\nsuffix'
+        content = year_section([2025, 2026])
+        updated = replace_section(original, content)
+        self.assertTrue(updated.startswith('prefix\n' + START))
+        self.assertTrue(updated.endswith(END + '\nsuffix'))
+        self.assertIn('2026 — Current year', updated)
+        self.assertIn('<details>', updated)
+        self.assertIn('work-contributions-2025-dark.svg', updated)
+        self.assertIsNone(replace_section('untouched', content))
+        with self.assertRaises(ValueError):
+            replace_section(START, content)
+
+    def test_build_outputs_all_years(self):
+        def mock_fetch(username, *, start=None, end=None, today=None):
+            if start is None:
+                return parse_calendar(fixture(end=today), today)
+            return parse_calendar(fixture((end-start).days+1,end), today, start=start,end=end)
+        with patch('generate_work_graph.fetch_calendar', side_effect=mock_fetch) as fetch:
+            outputs = build_outputs('example', 2025, TODAY)
+            self.assertEqual(fetch.call_count, 3)
+            self.assertEqual(len(outputs), 7)
+            self.assertIn('work-contributions-2025-light.svg', outputs)
+            self.assertIn('work-contributions-2026-dark.svg', outputs)
+            self.assertIn('work-contributions-light.svg', outputs)
+            self.assertIn('./work-contributions-2025-light.svg', outputs['work-contributions-history.md'])
+
+    def test_fetch_failure_stops_generation(self):
+        with patch('generate_work_graph.fetch_calendar', side_effect=[parse_calendar(fixture(), TODAY), ValueError('bad calendar')]):
+            with self.assertRaises(ValueError):
+                build_outputs('example', 2025, TODAY)
 
 if __name__ == '__main__':
     unittest.main()

@@ -16,7 +16,7 @@ jobs:
   update:
     if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
@@ -27,12 +27,14 @@ jobs:
       - name: Generate graph from public GitHub calendar
         env:
           WORK_GITHUB_USERNAME: ${{ vars.WORK_GITHUB_USERNAME }}
-        run: python3 scripts/generate_work_graph.py "$WORK_GITHUB_USERNAME"
-      - name: Commit only changed graph images
+          WORK_GRAPH_START_YEAR: ${{ vars.WORK_GRAPH_START_YEAR || '2025' }}
+        run: python3 scripts/generate_work_graph.py "$WORK_GITHUB_USERNAME" --start-year "$WORK_GRAPH_START_YEAR"
+      - name: Commit only changed graphs and managed README section
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- assets/work-contributions-light.svg assets/work-contributions-dark.svg
+          git add -- assets/work-contributions-*.svg assets/work-contributions-history.md
+          if [ -f README.md ]; then git add -- README.md; fi
           if git diff --cached --quiet; then
             echo 'No changes to publish.'
             exit 0

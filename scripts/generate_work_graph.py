@@ -8,7 +8,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 import re
 from urllib.request import Request, urlopen
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlencode
 from xml.sax.saxutils import escape
 
 @dataclass(frozen=True)
@@ -48,7 +48,7 @@ class CalendarParser(HTMLParser):
             self.tip = None
 
 
-def parse_calendar(html, today=None):
+def parse_calendar(html, today=None, *, start=None, end=None):
     today = today or datetime.now(timezone.utc).date()
     p = CalendarParser()
     p.feed(html)
@@ -65,6 +65,17 @@ def parse_calendar(html, today=None):
             raise ValueError(f'Inconsistent count and level for {day}')
         days.append(Day(day, count, level))
     days.sort(key=lambda d: d.date)
+    # Validate explicit date ranges independently of the rolling calendar.
+    if start is not None and end is not None:
+        if start > end or end > today:
+            raise ValueError('Invalid requested calendar range')
+        if len({d.date for d in days}) != len(days):
+            raise ValueError('Duplicate calendar dates')
+        days = [d for d in days if start <= d.date <= end]
+        expected = [start + timedelta(days=i) for i in range((end-start).days+1)]
+        if [d.date for d in days] != expected:
+            raise ValueError(f'Incomplete calendar for {start} through {end}')
+        return days
     # Refuse partial, stale, or unexpected calendars instead of publishing zeros.
     if not 364 <= len(days) <= 372:
         raise ValueError(f'Unexpected calendar length: {len(days)}')
@@ -75,10 +86,12 @@ def parse_calendar(html, today=None):
     return days
 
 
-def fetch_calendar(username):
+def fetch_calendar(username, *, start=None, end=None, today=None):
     if not re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?', username):
         raise ValueError('Set WORK_GITHUB_USERNAME to a valid GitHub username')
     url = f'https://github.com/users/{username}/contributions'
+    if start is not None and end is not None:
+        url += '?' + urlencode({'from': start.isoformat(), 'to': end.isoformat()})
     req = Request(url, headers={'User-Agent': 'PersonalContributionGraph/1.0',
                                 'Accept': 'text/html', 'Accept-Language': 'en-US,en;q=0.9'})
     # No authorization header, cookies, or work credentials are sent.
@@ -89,7 +102,7 @@ def fetch_calendar(username):
         raw = response.read(5_000_001)
         if len(raw) > 5_000_000:
             raise ValueError('Unexpectedly large calendar response')
-        return parse_calendar(raw.decode('utf-8'))
+        return parse_calendar(raw.decode('utf-8'), today, start=start, end=end)
 
 THEMES = {
     'light': ('#ffffff', '#1f2328', '#59636e', '#d1d9e0', ('#ebedf0', '#9be9a8', '#40c463', '#30a14e', '#216e39')),
@@ -97,11 +110,12 @@ THEMES = {
 }
 
 
-def render(days, theme):
+def render(days, theme, *, year=None):
     bg, fg, muted, border, colors = THEMES[theme]
     first = days[0].date
     sunday = first - timedelta(days=(first.weekday() + 1) % 7)
-    cols = (days[-1].date - sunday).days // 7 + 1
+    last_display = date(year, 12, 31) if year else days[-1].date
+    cols = (last_display - sunday).days // 7 + 1
     step, left, top = 13, 48, 79
     width = left + cols * step + 19
     height = 205
@@ -115,10 +129,11 @@ def render(days, theme):
          f'<text x="16" y="25" font-size="15" font-weight="600">{total:,} professional contributions</text>',
          f'<text x="16" y="43" font-size="11" fill="{muted}">{escape(dates)} · Publicly visible activity</text>']
     last_label = -4
-    for d in days:
-        col = (d.date - sunday).days // 7
-        if (d.date == first or d.date.day == 1) and col - last_label >= 3 and col <= cols - 3:
-            s.append(f'<text x="{left+col*step}" y="69" font-size="10" fill="{muted}">{calendar.month_abbr[d.date.month]}</text>')
+    for i in range((last_display-first).days+1):
+        d = first + timedelta(days=i)
+        col = (d - sunday).days // 7
+        if (d == first or d.day == 1) and col - last_label >= 3 and col <= cols - 2:
+            s.append(f'<text x="{left+col*step}" y="69" font-size="10" fill="{muted}">{calendar.month_abbr[d.month]}</text>')
             last_label = col
     for row, label in [(1,'Mon'), (3,'Wed'), (5,'Fri')]:
         s.append(f'<text x="16" y="{top+row*step+9}" font-size="10" fill="{muted}">{label}</text>')
@@ -135,20 +150,81 @@ def render(days, theme):
     return '\n'.join(s)
 
 
+START = '<!-- WORK-CONTRIBUTIONS:START -->'
+END = '<!-- WORK-CONTRIBUTIONS:END -->'
+
+
+def picture(name, alt, prefix='assets/'):
+    return f'''<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="{prefix}{name}-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="{prefix}{name}-light.svg">
+  <img alt="{alt}" src="{prefix}{name}-light.svg">
+</picture>'''
+
+
+def year_section(years, prefix='assets/'):
+    years = sorted(years, reverse=True)
+    newest = years[0]
+    lines = [f'### {newest} — Current year', '', picture(f'work-contributions-{newest}', f'{newest} professional GitHub contributions', prefix), '']
+    for year in years[1:]:
+        lines += ['<details>', f'<summary><strong>{year} — View contributions</strong></summary>', '', picture(f'work-contributions-{year}', f'{year} professional GitHub contributions', prefix), '', '</details>', '']
+    lines += ['*Publicly visible work-account activity, refreshed daily.*']
+    return '\n'.join(lines)
+
+
+def replace_section(original, content):
+    if START not in original and END not in original:
+        return None
+    if original.count(START) != 1 or original.count(END) != 1 or original.index(START) > original.index(END):
+        raise ValueError('README must contain exactly one correctly ordered marker pair')
+    before, rest = original.split(START, 1)
+    _, after = rest.split(END, 1)
+    return before + START + '\n\n' + content + '\n\n' + END + after
+
+
+def build_outputs(username, start_year, today):
+    if not 2008 <= start_year <= today.year:
+        raise ValueError('Start year must be between 2008 and the current year')
+    rolling = fetch_calendar(username, today=today)
+    outputs = {f'work-contributions-{theme}.svg': render(rolling, theme) for theme in THEMES}
+    years = range(start_year, today.year+1)
+    for year in years:
+        start = date(year, 1, 1)
+        end = min(date(year, 12, 31), today)
+        days = fetch_calendar(username, start=start, end=end, today=today)
+        for theme in THEMES:
+            outputs[f'work-contributions-{year}-{theme}.svg'] = render(days, theme, year=year)
+        print(f'{year}: {len(days)} days, {sum(d.count for d in days):,} contributions.')
+    outputs['work-contributions-history.md'] = '# Professional GitHub activity\n\n' + year_section(years, prefix='./') + '\n'
+    return outputs
+
+
+def write_atomic(target, content):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(target.suffix + '.tmp')
+    tmp.write_text(content, encoding='utf-8')
+    tmp.replace(target)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('username')
+    p.add_argument('--start-year', type=int, default=2025)
     p.add_argument('--output', type=Path, default=Path('assets'))
+    p.add_argument('--readme', type=Path, default=Path('README.md'))
     args = p.parse_args()
-    days = fetch_calendar(args.username)
-    images = {theme: render(days, theme) for theme in THEMES}
-    args.output.mkdir(parents=True, exist_ok=True)
-    for theme, svg in images.items():
-        target = args.output / f'work-contributions-{theme}.svg'
-        tmp = target.with_suffix('.tmp')
-        tmp.write_text(svg, encoding='utf-8')
-        tmp.replace(target)
-    print(f'Rendered {len(days)} days, {sum(d.count for d in days):,} contributions.')
+    today = datetime.now(timezone.utc).date()
+    # Validate README markers and fetch every range before touching any files.
+    replacement = None
+    if args.readme.is_file():
+        original = args.readme.read_bytes().decode('utf-8')
+        replacement = replace_section(original, year_section(range(args.start_year, today.year+1))) if 2008 <= args.start_year <= today.year else None
+    outputs = build_outputs(args.username, args.start_year, today)
+    for name, content in outputs.items():
+        write_atomic(args.output / name, content)
+    if replacement is not None and replacement != original:
+        write_atomic(args.readme, replacement)
+    print('Graph images and history generated successfully.')
 
 if __name__ == '__main__':
     main()
