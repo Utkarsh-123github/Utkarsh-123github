@@ -162,87 +162,66 @@ def picture(name, alt, prefix='assets/'):
 </picture>'''
 
 
-# A single SVG gives GitHub README a true dashboard layout without custom HTML/CSS.
-# All year charts retain the same dates, counts, levels and heatmap palette as render().
+# A single SVG gives the GitHub README a clean stacked layout without custom HTML/CSS.
+# Intentionally minimal: one hairline frame, type hierarchy, and the heatmap itself.
 DASHBOARD_THEMES = {
-    'dark': dict(bg='#0b111c', panel='#111c29', inner='#0b111b', text='#e6edf3', muted='#a5afbf', border='#303d50', green='#44e2ad', purple='#b1a0ff', green_bg='#12332f', purple_bg='#24213b'),
-    'light': dict(bg='#f7fafc', panel='#ffffff', inner='#ffffff', text='#1f2328', muted='#59636e', border='#d1d9e0', green='#087f5b', purple='#6750b5', green_bg='#e5f7ef', purple_bg='#f0edff'),
+    'dark': dict(bg='#0d1117', text='#e6edf3', muted='#8b949e', border='#30363d', rule='#21262d'),
+    'light': dict(bg='#ffffff', text='#1f2328', muted='#656d76', border='#d1d9e0', rule='#e6e9ed'),
 }
+FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
 
 
 def render_dashboard(year_data, theme):
     t = DASHBOARD_THEMES[theme]
+    colors = THEMES[theme][4]
     years = sorted(year_data, reverse=True)
     if not years:
         raise ValueError('No yearly contribution data')
-    w, card_h, gap = 900, 244, 16
-    y = 102
-    positions = []
-    for index, year in enumerate(years):
-        if index == 1:
-            y += 40
-        positions.append(y)
-        y += card_h + gap
-    h = y + 36
-    colors = THEMES[theme][4]
+    w, pad = 900, 32
+    cell, step, left = 11, 14, 32 + 36          # square size, pitch, heatmap x
+    grid_h = 7 * step - (step - cell)
+    block_h = 20 + 26 + grid_h                   # title + month labels + grid
+    header_h, gap = 84, 44
+    footer_h = 58
+    h = header_h + len(years) * block_h + (len(years) - 1) * gap + footer_h
     s = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-labelledby="title desc">',
-         '<title id="title">Professional GitHub Activity</title>',
+         '<title id="title">Professional GitHub activity</title>',
          '<desc id="desc">' + escape('; '.join(f'{year}: {sum(d.count for d in year_data[year]):,} publicly visible contributions' for year in years)) + '.</desc>',
-         f'<defs><linearGradient id="outer" x1="0" y1="0" x2="1" y2="1"><stop stop-color="{t["bg"]}"/><stop offset="1" stop-color="{t["purple_bg"]}" stop-opacity="0.85"/></linearGradient></defs>',
-         f'<rect x="1" y="1" width="898" height="{h-2}" rx="18" fill="url(#outer)" stroke="{t["border"]}"/>',
-         f'<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" fill="{t["text"]}">',
-         f'<rect x="25" y="23" width="46" height="46" rx="12" fill="{t["green_bg"]}" stroke="{t["green"]}" stroke-opacity=".5"/>',
-         f'<path d="M42 38l-8 8 8 8m13-16 8 8-8 8m-5-18-5 20" fill="none" stroke="{t["green"]}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>',
-         f'<path d="M83 24v49" stroke="{t["green"]}" stroke-width="2"/>',
-         f'<text x="97" y="43" font-size="25" font-weight="700">Professional GitHub <tspan fill="{t["green"]}">Activity</tspan></text>',
-         f'<text x="97" y="64" font-size="13" fill="{t["muted"]}">Most of my day-to-day engineering work takes place on a separate</text>',
-         f'<text x="97" y="81" font-size="13" fill="{t["muted"]}">professional GitHub account.</text>',
-         f'<g transform="translate(805 24)" stroke="{t["green"]}" fill="none" stroke-width="1.8" opacity=".8"><rect x="0" y="0" width="49" height="32" rx="4"/><path d="M-7 38h63l-5 4H-2zM19 10l-6 6 6 6m12-12 6 6-6 6m-5-14-3 16" stroke-linejoin="round"/></g>']
-    for index, (year, cy) in enumerate(zip(years, positions)):
+         f'<rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="10" fill="{t["bg"]}" stroke="{t["border"]}"/>',
+         f'<g font-family="{FONT}" fill="{t["text"]}">',
+         f'<text x="{pad}" y="46" font-size="18" font-weight="600" letter-spacing="-.2">Professional activity</text>',
+         f'<text x="{pad}" y="68" font-size="13" fill="{t["muted"]}">Most of my day-to-day engineering work happens on a separate work account.</text>']
+    y = header_h
+    for index, year in enumerate(years):
         days = year_data[year]
-        current = index == 0
-        accent = t['green'] if current else t['purple']
-        soft = t['green_bg'] if current else t['purple_bg']
-        if index == 1:
-            sy = cy - 25
-            s += [f'<rect x="25" y="{sy-16}" width="26" height="26" rx="7" fill="{soft}"/>',
-                  f'<path d="M31 {sy-7}l7-4 7 4-7 4zM31 {sy-2}l7 4 7-4M31 {sy+3}l7 4 7-4" stroke="{accent}" stroke-width="1.5" fill="none" stroke-linejoin="round"/>',
-                  f'<text x="61" y="{sy+4}" font-size="19" font-weight="650">Previous years</text>',
-                  f'<path d="M211 {sy-2}H875" stroke="{t["border"]}"/>']
         total = sum(d.count for d in days)
-        label = f'{total:,} contributions'
-        pill_w = max(142, len(label)*7+30)
-        px = 860-pill_w
-        s += [f'<rect x="25" y="{cy}" width="850" height="{card_h}" rx="14" fill="{t["panel"]}" stroke="{accent}" stroke-opacity=".70" stroke-width="1.2"/>',
-              f'<rect x="42" y="{cy+13}" width="29" height="29" rx="7" fill="{soft}" stroke="{accent}" stroke-opacity=".4"/>',
-              f'<g stroke="{accent}" stroke-width="1.6" fill="none" stroke-linecap="round"><rect x="49" y="{cy+20}" width="15" height="15" rx="2"/><path d="M49 {cy+25}h15M53 {cy+18}v4m7-4v4m-7 8h1m4 0h1m-6 3h1m4 0h1"/></g>',
-              f'<text x="81" y="{cy+33}" font-size="19" font-weight="650">{year} — {"Current year" if current else "Contributions"}</text>',
-              f'<rect x="{px}" y="{cy+14}" width="{pill_w}" height="27" rx="13.5" fill="{soft}" stroke="{accent}" stroke-opacity=".6"/>',
-              f'<circle cx="{px+13}" cy="{cy+27.5}" r="4" fill="{accent}"/>',
-              f'<text x="{px+24}" y="{cy+32}" font-size="12" font-weight="600">{label}</text>',
-              f'<rect x="42" y="{cy+49}" width="816" height="181" rx="12" fill="{t["inner"]}" stroke="{t["border"]}"/>',
-              f'<text x="63" y="{cy+70}" font-size="15" font-weight="600">{total:,} professional contributions</text>',
-              f'<text x="63" y="{cy+87}" font-size="11" fill="{t["muted"]}">{days[0].date:%b %d, %Y} – {days[-1].date:%b %d, %Y} · Publicly visible activity</text>']
-        # Identical square size, spacing, palette and actual dates for every year.
-        left, top, step = 104, cy+112, 13
-        first = date(year,1,1)
-        sunday = first - timedelta(days=(first.weekday()+1)%7)
-        for month in range(1,13):
-            col = (date(year,month,1)-sunday).days//7
-            s.append(f'<text x="{left+col*step}" y="{top-7}" font-size="10" fill="{t["muted"]}">{calendar.month_abbr[month]}</text>')
-        for row, label in [(1,'Mon'),(3,'Wed'),(5,'Fri')]:
-            s.append(f'<text x="63" y="{top+row*step+9}" font-size="10" fill="{t["muted"]}">{label}</text>')
+        if index:
+            s.append(f'<path d="M{pad} {y-gap/2}H{w-pad}" stroke="{t["rule"]}"/>')
+        s.append(f'<text x="{pad}" y="{y+14}" font-size="14" font-weight="600">{year}'
+                 f'<tspan dx="10" font-weight="400" fill="{t["muted"]}">{total:,} contributions</tspan></text>')
+        top = y + 46
+        first = date(year, 1, 1)
+        sunday = first - timedelta(days=(first.weekday() + 1) % 7)
+        last_col = -9
+        for month in range(1, 13):
+            col = (date(year, month, 1) - sunday).days // 7
+            if month == 1 or col - last_col >= 4:
+                s.append(f'<text x="{left+col*step}" y="{top-8}" font-size="10" fill="{t["muted"]}">{calendar.month_abbr[month]}</text>')
+                last_col = col
+        for row, label in [(1, 'Mon'), (3, 'Wed'), (5, 'Fri')]:
+            s.append(f'<text x="{pad}" y="{top+row*step+9}" font-size="10" fill="{t["muted"]}">{label}</text>')
         for day in days:
-            col, row = divmod((day.date-sunday).days,7)
-            s.append(f'<rect x="{left+col*step}" y="{top+row*step}" width="10" height="10" rx="2" fill="{colors[day.level]}" stroke="{t["border"]}" stroke-opacity=".35"><title>{day.date.isoformat()}: {day.count:,} contributions</title></rect>')
-        lx, ly = 710, cy+219
-        s.append(f'<text x="{lx-33}" y="{ly}" font-size="10" fill="{t["muted"]}">Less</text>')
-        for i, color in enumerate(colors):
-            s.append(f'<rect x="{lx+i*13}" y="{ly-9}" width="10" height="10" rx="2" fill="{color}" stroke="{t["border"]}" stroke-opacity=".35"/>')
-        s.append(f'<text x="{lx+69}" y="{ly}" font-size="10" fill="{t["muted"]}">More</text>')
-    s += [f'<circle cx="34" cy="{h-24}" r="7" fill="none" stroke="{t["muted"]}"/>',
-          f'<text x="34" y="{h-20}" text-anchor="middle" font-size="11" font-weight="600" fill="{t["muted"]}">i</text>',
-          f'<text x="48" y="{h-20}" font-size="11" fill="{t["muted"]}">Source: publicly visible work-account activity · Refreshed daily.</text>', '</g></svg>\n']
+            col, row = divmod((day.date - sunday).days, 7)
+            s.append(f'<rect x="{left+col*step}" y="{top+row*step}" width="{cell}" height="{cell}" rx="2.5" fill="{colors[day.level]}"><title>{day.date.isoformat()}: {day.count:,} contributions</title></rect>')
+        y += block_h + gap
+    fy = h - 26
+    s.append(f'<text x="{pad}" y="{fy+9}" font-size="11" fill="{t["muted"]}">Public activity from my work account · Updated daily</text>')
+    lx = w - pad - (5 * step + 62)
+    s.append(f'<text x="{lx}" y="{fy+9}" font-size="10" fill="{t["muted"]}">Less</text>')
+    for i, color in enumerate(colors):
+        s.append(f'<rect x="{lx+30+i*step}" y="{fy}" width="{cell}" height="{cell}" rx="2.5" fill="{color}"/>')
+    s.append(f'<text x="{lx+30+5*step+3}" y="{fy+9}" font-size="10" fill="{t["muted"]}">More</text>')
+    s.append('</g></svg>\n')
     return '\n'.join(s)
 
 
